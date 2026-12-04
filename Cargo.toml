@@ -1,0 +1,34 @@
+[package]
+name = "bkt-core"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.82"
+description = "BKT v5.1 bit-market online predictor for u64 streams: no_std, no alloc, no floats, <= 64 KiB state"
+license = "MIT OR Apache-2.0"
+readme = "README.md"
+keywords = ["no_std", "embedded", "anomaly-detection", "online-learning", "prediction"]
+categories = ["no-std", "embedded", "algorithms"]
+
+[features]
+default = ["std", "simd", "snapshot"]
+# BktEngine::boxed and std::error::Error for BktError
+std = []
+# aarch64 NEON kernels; elsewhere (or without it) a safe scalar fallback runs
+simd = []
+# deterministic binary snapshot (BKT5 + CRC32), no serde, no dependencies
+snapshot = []
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+
+[[example]]
+name = "stream_basic"
+required-features = ["std"]
+
+[[example]]
+name = "anomaly_attribution"
+required-features = ["std"]
