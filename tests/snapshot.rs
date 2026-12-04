@@ -45,6 +45,25 @@ fn snapshot_roundtrip() {
     assert_eq!(a.telemetry(), b.telemetry());
 }
 
+/// Roundtrip while both populations are awake (mid bit-logic), so a field missing from the
+/// snapshot cannot hide behind a sleeping population.
+#[test]
+fn snapshot_roundtrip_both_awake() {
+    let s = logic_drift(4_000, 21);
+    let mut a = engine(21);
+    run(&mut a, &s[..3_000]);
+    let mut buf = vec![0u8; a.snapshot_size()];
+    a.save_to_slice(&mut buf).unwrap();
+    let mut b = engine(77);
+    b.load_from_slice(&buf).unwrap();
+    for &(c, x) in &s[3_000..3_500] {
+        let (ra, rb) = (a.step(c, x), b.step(c, x));
+        assert_eq!(ra, rb);
+        assert_eq!(ra.active_mask, 3);
+    }
+    assert_eq!(a.telemetry(), b.telemetry());
+}
+
 #[test]
 fn snapshot_rejects_corrupted_crc() {
     let (a, _) = trained(12, 2_000);

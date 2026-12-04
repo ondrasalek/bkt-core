@@ -54,12 +54,13 @@ fn surprise_wakes_sleeping_population() {
 }
 
 /// `predict(&self)` is pure and equals the prediction the next `step` makes, in every
-/// sleep state (both awake, BKT asleep, probes, input jumps).
+/// sleep state (both awake, BKT asleep, LUT asleep, probes, input jumps).
 #[test]
 fn predict_is_pure_and_matches_step() {
     let mut s = logic_drift(6_000, 5);
     s.extend(wave_delta(6_000, 5, 48));
     s.extend(logic_drift(2_000, 6));
+    s.extend(wave_abs(14_000, 42));
     let mut e = engine(5);
     let mut masks = 0u8;
     for &(c, x) in &s {
@@ -126,18 +127,22 @@ fn init_in_place_and_reset() {
     assert_eq!(a, run(e, &s));
 }
 
-/// Faithfulness to BKT v5.1: digest of the prediction stream produced by the original
-/// `Hybrid::<512, 512>::with_sleep(7, V5_BKT, V5_LUT, true)` from the BKT bench crate
-/// (aarch64, NEON) on the same stream.
+/// Faithfulness to BKT v5.1: digests of the prediction streams produced by the original
+/// `Hybrid::<512, 512>::with_sleep(seed, V5_BKT, V5_LUT, true)` from the BKT bench crate
+/// (aarch64, NEON). The second stream puts BKT to sleep (8578 steps, 374 input jumps) and
+/// wakes it by surprise, so probes, jumps and wake-up are covered too.
 #[test]
 fn matches_original_v51_predictions() {
-    let s = logic_drift(12_000, 7);
-    let mut e = engine(7);
-    let mut d = 0u64;
-    for &(c, x) in &s {
-        d = (d ^ e.step(c, x).prediction)
-            .wrapping_mul(0x0000_0100_0000_01B3)
-            .rotate_left(17);
-    }
-    assert_eq!(d, 0x1434_8344_efb4_b1ca);
+    let digest = |seed: u64, s: &[(u64, u64)]| {
+        let mut e = engine(seed);
+        s.iter().fold(0u64, |d, &(c, x)| {
+            (d ^ e.step(c, x).prediction)
+                .wrapping_mul(0x0000_0100_0000_01B3)
+                .rotate_left(17)
+        })
+    };
+    assert_eq!(digest(7, &logic_drift(12_000, 7)), 0x1434_8344_efb4_b1ca);
+    let mut s = wave_delta(10_000, 1, 64);
+    s.extend(logic_drift(3_000, 3));
+    assert_eq!(digest(1, &s), 0xeffd_2456_e0ed_814e);
 }

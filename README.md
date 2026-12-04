@@ -16,6 +16,7 @@ One crate serves two targets:
 | engine state | `size_of::<BktEngine>()` = **56 576 B** (≤ 64 KiB), 128 B aligned |
 | snapshot | **44 990 B** (`b"BKT5"` + version + flags + LE payload + CRC-32) |
 | heap | none: zero allocations, including in the hot loop (tested) |
+| stack (thumbv6m, opt-level 3) | peak ≈ 3.8 KiB in `step` (2 664 B frame + 1 176 B LUT predict), ≈ 1 KiB in `predict`; measured from the emitted frame sizes |
 | floating point | none anywhere in `src/` (statically tested) |
 | hot loop | XOR/AND/OR, shifts and rotations, add/sub, compares, `popcount`; no mul/div |
 | determinism | same seed + same stream = bit-identical output: NEON or scalar, any target |
@@ -89,7 +90,7 @@ println!("{:?}", engine.telemetry());
 use core::mem::MaybeUninit;
 use bkt_core::BktEngine;
 
-// 56 KiB in .bss, never on the 2–4 KiB stack
+// 56 KiB state in .bss, never on the stack
 static mut ENGINE: MaybeUninit<BktEngine> = MaybeUninit::uninit();
 
 fn engine() -> &'static mut BktEngine {

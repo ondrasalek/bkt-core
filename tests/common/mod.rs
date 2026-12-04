@@ -82,6 +82,33 @@ pub fn wave_delta(n: usize, seed: u64, period: u32) -> Stream {
     s
 }
 
+/// Integer triangle wave (period 50, levels 0..=64, +-1 noise) in absolute thermometer code:
+/// context = last two levels (32-bit thermometers), actual = level (64-bit thermometer).
+/// On this stream the LUT population falls asleep.
+pub fn wave_abs(n: usize, seed: u64) -> Stream {
+    let mut r = seed | 1;
+    let lvl = |t: usize, r: &mut u64| -> u32 {
+        let ph = (t % 50) as u32;
+        let base = if ph < 25 {
+            ph * 64 / 25
+        } else {
+            (50 - ph) * 64 / 25
+        };
+        (base + (xs64(r) % 3) as u32).saturating_sub(1).min(64)
+    };
+    let (mut l2, mut l1) = (lvl(0, &mut r), lvl(1, &mut r));
+    let mut s = Vec::with_capacity(n);
+    for t in 2..n + 2 {
+        let l0 = lvl(t, &mut r);
+        s.push((
+            therm32_from_level(l1 / 2) | (therm32_from_level(l2 / 2) << 32),
+            bkt_core::encoders::therm_from_level(l0),
+        ));
+        (l2, l1) = (l1, l0);
+    }
+    s
+}
+
 /// Mean error in milli-bits over steps a..b.
 pub fn mean_mbits(errs: &[u8], a: usize, b: usize) -> u64 {
     errs[a..b].iter().map(|&e| e as u64).sum::<u64>() * 1000 / (b - a) as u64
