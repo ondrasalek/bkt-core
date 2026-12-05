@@ -186,6 +186,16 @@ impl BktEngine {
         self.dis_q8 = 64 << 8;
     }
 
+    /// Turn the LTM Vault on (off in v5.1, which stays the default): the lowest 1/2^`log2` of each
+    /// bit's LUT slots become long-term memory. Proven agents are promoted there, their tables are
+    /// read-only and the slot is never overwritten, so a learned regime survives a long foreign one.
+    /// `log2` 1..=3 (4, 2 or 1 of the 8 slots per bit); 0 turns it off. Call right after
+    /// construction or `reset` (`reset` turns it off again). Snapshots record the setting.
+    pub fn set_vault(&mut self, log2: u32) {
+        assert!(log2 <= 3, "vault_log2 must be 0..=3");
+        self.lut.params.vault_log2 = log2;
+    }
+
     /// Engine size in bytes (`size_of::<BktEngine>()`).
     pub const fn footprint_bytes() -> usize {
         core::mem::size_of::<Self>()

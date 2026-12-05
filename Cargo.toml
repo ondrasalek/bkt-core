@@ -1,6 +1,6 @@
 [package]
 name = "bkt-core"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 rust-version = "1.82"
 description = "BKT v5.1 bit-market online predictor for u64 streams: no_std, no alloc, no floats, <= 64 KiB state"

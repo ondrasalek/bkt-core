@@ -39,7 +39,9 @@ AND, MUX). Slot `i` serves output bit `i & 63`, so voting and settlement are reg
 bit-sharded loops. v5.1 settles *sparsely*: money moves only on mispredicted bits,
 low-margin bits and one round-robin bit. Tables, scores and confidence are still updated densely.
 
-**LTM Vault.** This is optional and **off in the v5.1 configuration**. The lowest 1/2^k slots
+**LTM Vault.** This is optional and **off in the v5.1 configuration**. Since v0.2.0 it can be
+switched on at runtime with `engine.set_vault(log2)` (1..=3, right after construction or `reset`);
+snapshots record the setting in their flags field, and with the vault off they are byte-identical to v0.1.0. The lowest 1/2^k slots
 of every bit form a vault. Proven agents (score ≥ 160) are promoted into it. There their table
 becomes read-only and the slot is never overwritten, so knowledge survives a long foreign
 regime. In the BKT bench (N=512, 5 seeds) it cut the error after returning to an old regime
