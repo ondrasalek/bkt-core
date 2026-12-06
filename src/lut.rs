@@ -36,6 +36,9 @@ pub(crate) struct LutParams {
     pub protect_proven: bool,
     /// At birth take 3 inputs from the richest agent of the same bit.
     pub elite_inputs: bool,
+    /// v7: the elite inputs are the elite's 3 most influential ones (boolean influence of the
+    /// input on its learned table), not its first 3.
+    pub infl_elite: bool,
     /// At birth add input (j - s) mod 64, s = rotation best explaining the last 2 steps.
     pub shift_hint: bool,
     pub newborn_hist: u16,
@@ -64,6 +67,7 @@ impl LutParams {
         freeze: true,
         protect_proven: true,
         elite_inputs: true,
+        infl_elite: false,
         shift_hint: true,
         newborn_hist: 0x00FF,
         win: 0,
@@ -1015,8 +1019,9 @@ impl<const N: usize> LutMarket<N> {
             if p.win != 0 {
                 pos[1] = self.pos[1][e];
             } else {
+                let o = if p.infl_elite { self.infl_order(e) } else { [0, 1, 2, 3, 4, 5] };
                 for (k, pk) in pos.iter_mut().enumerate().take(3) {
-                    *pk = self.pos[k][e];
+                    *pk = self.pos[o[k]][e];
                 }
             }
         }
@@ -1029,6 +1034,42 @@ impl<const N: usize> LutMarket<N> {
             }
         }
         self.reset_agent(v, pos, endow as i32);
+    }
+
+    /// Boolean influence of input k on agent i's learned table: number of cell pairs that
+    /// differ only in index bit k (both seen) and predict a different output.
+    #[inline]
+    fn influence(&self, i: usize) -> [u32; 6] {
+        const M: [u64; 6] = [
+            0x5555_5555_5555_5555,
+            0x3333_3333_3333_3333,
+            0x0F0F_0F0F_0F0F_0F0F,
+            0x00FF_00FF_00FF_00FF,
+            0x0000_FFFF_0000_FFFF,
+            0x0000_0000_FFFF_FFFF,
+        ];
+        let (h, sn) = (self.hi[i], self.seen[i]);
+        let mut r = [0u32; 6];
+        for (k, rk) in r.iter_mut().enumerate() {
+            let s = 1u32 << k;
+            *rk = ((h ^ (h >> s)) & sn & (sn >> s) & M[k]).count_ones();
+        }
+        r
+    }
+
+    /// Agent i's inputs, most influential first (stable insertion sort, no allocation).
+    #[inline]
+    fn infl_order(&self, i: usize) -> [usize; 6] {
+        let f = self.influence(i);
+        let mut o = [0usize, 1, 2, 3, 4, 5];
+        for a in 1..6 {
+            let mut b = a;
+            while b > 0 && f[o[b - 1]] < f[o[b]] {
+                o.swap(b - 1, b);
+                b -= 1;
+            }
+        }
+        o
     }
 
     fn replicate(&mut self, par: usize) {

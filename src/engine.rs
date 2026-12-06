@@ -196,6 +196,14 @@ impl BktEngine {
         self.lut.params.vault_log2 = log2;
     }
 
+    /// BKT v7 input selection (off in v5.1, which stays the default): a newborn LUT agent copies
+    /// the 3 most influential inputs of the richest agent of its bit (boolean influence of the
+    /// input on that agent's learned table) instead of its first 3. No extra state. Call right
+    /// after construction or `reset` (`reset` turns it off again). Snapshots record the setting.
+    pub fn set_influence_inputs(&mut self, on: bool) {
+        self.lut.params.infl_elite = on;
+    }
+
     /// Engine size in bytes (`size_of::<BktEngine>()`).
     pub const fn footprint_bytes() -> usize {
         core::mem::size_of::<Self>()

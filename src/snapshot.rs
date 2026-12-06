@@ -6,7 +6,8 @@
 //! |---|---|
 //! | 4 | magic `b"BKT5"` |
 //! | 2 | format version ([`SNAPSHOT_VERSION`]) |
-//! | 2 | flags: bits 0-1 = LTM Vault `vault_log2` (0 = off, as in v5.1); other bits 0 |
+//! | 2 | flags: bits 0-1 = LTM Vault `vault_log2` (0 = off, as in v5.1); bit 2 = v7 influence
+//! |   | inputs (`set_influence_inputs`, since v0.2.1); other bits 0 |
 //! | n | fixed payload: every persistent field in declaration order |
 //! | 4 | CRC-32 (IEEE, reflected 0xEDB88320) of everything before it |
 //!
@@ -238,7 +239,8 @@ impl BktEngine {
         let mut w = Writer { out, pos: 0 };
         w.put(&SNAPSHOT_MAGIC);
         w.put(&SNAPSHOT_VERSION.to_le_bytes());
-        w.put(&(self.lut.params.vault_log2 as u16).to_le_bytes());
+        let flags = self.lut.params.vault_log2 as u16 | (self.lut.params.infl_elite as u16) << 2;
+        w.put(&flags.to_le_bytes());
         fields!(put, self, &mut w);
         let crc = crc32(&w.out[..n - 4]);
         w.put(&crc.to_le_bytes());
@@ -257,7 +259,7 @@ impl BktEngine {
         }
         let version = u16::from_le_bytes([data[4], data[5]]);
         let flags = u16::from_le_bytes([data[6], data[7]]);
-        if version != SNAPSHOT_VERSION || flags > 3 {
+        if version != SNAPSHOT_VERSION || flags > 7 {
             return Err(BktError::UnsupportedVersion);
         }
         if data.len() < n {
@@ -272,7 +274,8 @@ impl BktEngine {
             pos: HEADER,
         };
         fields!(get, self, &mut r);
-        self.lut.params.vault_log2 = flags as u32;
+        self.lut.params.vault_log2 = (flags & 3) as u32;
+        self.lut.params.infl_elite = flags & 4 != 0;
         self.sanitize();
         Ok(())
     }

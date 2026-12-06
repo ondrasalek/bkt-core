@@ -48,6 +48,26 @@ regime. In the BKT bench (N=512, 5 seeds) it cut the error after returning to an
 from 11.6 to 8.15 bits, at a cost of +0.5 bit in steady state. The mechanism ships in
 `bkt-core` and is unit-tested. `Telemetry::vault_slots` is 0 because v5.1 keeps it disabled.
 
+**v7 influence inputs.** Optional and **off by default** (v0.2.1). `engine.set_influence_inputs(true)`
+(right after construction or `reset`) ports the single-threaded part of BKT v7: a newborn LUT
+agent copies the 3 most *influential* inputs of the richest agent of its bit instead of its first
+3. Influence of input k = number of seen table cell pairs that differ only in index bit k and
+predict a different output (6x xor/and/popcount, no extra state, size unchanged). Snapshots
+record it in flag bit 2; without it they stay byte-identical to v0.1.0, and older versions reject
+a snapshot that has it. The prediction stream matches the original BKT v7 hybrid bit for bit
+(test `matches_original_v7_predictions`). On this 512+512 engine the gain is small, which is why
+it stays off (`cargo run --release --example v7_ab`, 10 seeds; Apple M5, alternating order):
+
+| 512+512 | v5.1 | v7 |
+|---|---|---|
+| bit logic, research-crate scenarios (before / return / end) | 4.84 / 6.69 / 4.36 | 4.80 / 6.48 / 4.22 |
+| bit logic, `v7_ab` streams | 4.68 / 4.85 / 4.28 | 4.55 / 4.91 / 4.32 |
+| wave / Δ-wave, end, `v7_ab` streams | 1.67 / 1.30 | 1.62 / 1.29 |
+| latency logic / wave / Δ | 1514 / 887 / 972 ns | 1528 / 1619 / 1008 ns |
+
+On the wave the LUT population no longer falls asleep, which costs ~80 % latency for 0.03 bit.
+v7's clear gain (return after drift 7.18 -> 6.34 b) was measured on the 3-core 1024+1024 build.
+
 **Meta-Wallet (bit auction).** Both populations predict every word. On bits where they agree,
 the answer is clear. On disputed bit `j`, the population with the richer wallet `w[j]` decides.
 Once `x` is revealed, both stake `w >> 3` into the bit's pot, and the one that was right takes

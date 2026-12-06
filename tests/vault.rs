@@ -54,7 +54,7 @@ fn snapshot_records_the_vault() {
     assert_eq!(run(&mut a, &s[4_000..]), run(&mut b, &s[4_000..]));
 
     let mut bad = buf.clone();
-    bad[6] = 4;
+    bad[6] = 8;
     let crc = crc32(&bad[..n - 4]).to_le_bytes();
     bad[n - 4..].copy_from_slice(&crc);
     assert_eq!(b.load_from_slice(&bad), Err(BktError::UnsupportedVersion));
